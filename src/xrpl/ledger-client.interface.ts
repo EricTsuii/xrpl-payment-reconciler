@@ -72,3 +72,9 @@ export const HISTORY_UNAVAILABLE_ERRORS: ReadonlySet<string> = new Set([
   'lgrIdxsInvalid',
   'lgrNotFound',
 ]);
+
+/**
+ * rippled with API v2 answers notSynced once its validated ledger is too old.
+ * The socket still works, but the endpoint cannot serve validated data.
+ */
+export const NOT_SYNCED_ERROR = 'notSynced';

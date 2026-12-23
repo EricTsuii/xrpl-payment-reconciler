@@ -28,7 +28,7 @@ The validated XRP Ledger is the truth about what happened. PostgreSQL is the tru
 
 `ConnectionManagerService` owns the single active `LedgerClient`. Bootstrap, in order: connect, `server_info`, validate network ID, server state, validated ledger and its age, subscribe to the `ledger` stream, subscribe all enabled accounts. Only then is the endpoint active and every bootstrap listener notified.
 
-A request that fails in transport, or returns an unreadable response, causes one sequential failover: the old client's listeners are removed and it is disconnected before the alternate is created, bootstrapped and asked again. Concurrent failures share one switch. Server errors (`lgrIdxMalformed`, `actNotFound`) are answers, not failures. After a failover the service stays on the alternate endpoint; when both are unusable it drops the connection and reconnects in the background after 1, 2, 5, 10 and then every 30 seconds. An XRPL outage never ends the process.
+A request that fails in transport, or returns an unreadable response, causes one sequential failover: the old client's listeners are removed and it is disconnected before the alternate is created, bootstrapped and asked again. Concurrent failures share one switch. Server errors (`lgrIdxMalformed`, `actNotFound`) are answers, not failures; the exception is `notSynced`, which means the endpoint has lost the network and is treated like a failed request. After a failover the service stays on the alternate endpoint; when both are unusable it drops the connection and reconnects in the background after 1, 2, 5, 10 and then every 30 seconds. An XRPL outage never ends the process.
 
 Only `src/xrpl/` creates `xrpl.Client`; everything else uses the manager.
 
