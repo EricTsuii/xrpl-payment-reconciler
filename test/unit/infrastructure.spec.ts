@@ -12,6 +12,7 @@ import {
   endpointProblem,
   reconnectDelayMs,
 } from '../../src/xrpl/connection-manager.service';
+import { LedgerServerError } from '../../src/xrpl/ledger-client.interface';
 import {
   FakeLedgerNetwork,
   PRIMARY_URL,
@@ -241,6 +242,39 @@ describe('connection manager', () => {
     await manager.getValidatedLedgerIndex();
     expect(manager.status().endpoint).toBe('secondary');
     await manager.stop();
+  });
+
+  it('fails over when the active endpoint is no longer synced', async () => {
+    const network = new FakeLedgerNetwork();
+    const manager = new ConnectionManagerService(config, network.factory);
+    await manager.start();
+    network.primary.override('getValidatedLedgerIndex', () => {
+      throw new LedgerServerError('notSynced', 'ledger returned notSynced');
+    });
+
+    try {
+      expect(await manager.getValidatedLedgerIndex()).toBe(1000);
+      expect(manager.status().endpoint).toBe('secondary');
+      expect(network.maxConnectedAtOnce).toBe(1);
+    } finally {
+      await manager.stop();
+    }
+  });
+
+  it('keeps the endpoint after any other server error', async () => {
+    const network = new FakeLedgerNetwork();
+    const manager = new ConnectionManagerService(config, network.factory);
+    await manager.start();
+    network.primary.override('getAccountInfo', () => {
+      throw new LedgerServerError('internal', 'account_info returned internal');
+    });
+
+    try {
+      await expect(manager.getAccountInfo('rAccountOne')).rejects.toThrow('internal');
+      expect(manager.status().endpoint).toBe('primary');
+    } finally {
+      await manager.stop();
+    }
   });
 
   it('refuses an endpoint on another network and keeps the process alive', async () => {

@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Fixed
+
+- An endpoint that answers `notSynced` triggers one failover and one retry.
+
 ## [0.1.0]
 
 ### Added

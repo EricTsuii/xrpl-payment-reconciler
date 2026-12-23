@@ -5,7 +5,9 @@ import {
   LEDGER_CLIENT_FACTORY,
   LedgerClient,
   LedgerClientFactory,
+  LedgerServerError,
   LedgerTransportError,
+  NOT_SYNCED_ERROR,
 } from './ledger-client.interface';
 import {
   AccountInfoResult,
@@ -204,8 +206,9 @@ export class ConnectionManagerService {
   }
 
   /**
-   * Runs one request on the active endpoint. A transport failure or an
-   * unreadable response causes one sequential failover and one retry.
+   * Runs one request on the active endpoint. A transport failure, an
+   * unreadable response or a notSynced answer causes one sequential failover
+   * and one retry.
    */
   private async call<T>(work: (client: LedgerClient) => Promise<T>): Promise<T> {
     const first = await this.connection();
@@ -379,7 +382,11 @@ export class ConnectionManagerService {
 }
 
 function isEndpointFailure(error: unknown): boolean {
-  return error instanceof LedgerTransportError || error instanceof LedgerResponseFormatError;
+  return (
+    error instanceof LedgerTransportError ||
+    error instanceof LedgerResponseFormatError ||
+    (error instanceof LedgerServerError && error.code === NOT_SYNCED_ERROR)
+  );
 }
 
 function describe(error: unknown): string {
