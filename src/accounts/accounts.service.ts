@@ -138,7 +138,7 @@ export class AccountsService {
     } catch (error) {
       this.logger.warn(`disabling ${account.address} failed: ${describe(error)}`);
       if (unsubscribed) {
-        await this.subscriptions.subscribe(account.address).catch(() => undefined);
+        await this.subscriptions.resubscribe(account.address);
       }
       throw disableFailed();
     } finally {
