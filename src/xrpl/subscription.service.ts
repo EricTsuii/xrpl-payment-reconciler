@@ -22,6 +22,18 @@ export class SubscriptionService {
     this.logger.log(`subscribed ${address}`);
   }
 
+  /**
+   * Restores the subscription of an account that stays monitored. If no
+   * endpoint can take it now, the next endpoint bootstrap does.
+   */
+  async resubscribe(address: string): Promise<void> {
+    try {
+      await this.subscribe(address);
+    } catch {
+      this.connection.keepAccount(address);
+    }
+  }
+
   /** Resolves only after the server confirmed the unsubscribe. */
   async unsubscribe(address: string): Promise<void> {
     await this.connection.unsubscribeAccount(address);

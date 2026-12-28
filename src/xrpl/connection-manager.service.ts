@@ -177,6 +177,11 @@ export class ConnectionManagerService {
     }
   }
 
+  /** Leaves an account to the next endpoint bootstrap, which subscribes it. */
+  keepAccount(address: string): void {
+    this.accounts.add(address);
+  }
+
   /** Unsubscribes an account and waits for the server to confirm. */
   async unsubscribeAccount(address: string): Promise<void> {
     await this.call((client) => client.unsubscribeAccounts([address]));

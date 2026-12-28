@@ -3,6 +3,7 @@
 ### Fixed
 
 - An endpoint that answers `notSynced` triggers one failover and one retry.
+- An account that stays enabled after a failed disable keeps its live subscription.
 
 ## [0.1.0]
 
