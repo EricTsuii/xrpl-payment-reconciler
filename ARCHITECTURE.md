@@ -77,7 +77,7 @@ WebSocket ingestion is therefore the low-latency path, while `account_tx` reconc
 
 Activation: capture validated ledger H0 → insert the account disabled with cursor H0 → acquire the lease → subscribe → capture H1 → reconcile H0+1…H1 → enable (checking the 25-account limit atomically) → release. A payment validated while the subscription was being made lands between H0 and H1 and is found by the activation reconciliation. Live events for the still-disabled account are ignored, which is safe: later cycles start from H1. If any step fails the service unsubscribes, deletes the new account (its cursor cascades) and answers `503 ACCOUNT_ACTIVATION_FAILED`; if the activation reconciliation had already stored a payment, the account row is kept disabled because payments reference it.
 
-Reactivation of a disabled account resets its cursor to a new H0: the disabled period is not backfilled.
+Reactivation of a disabled account resets its cursor to a new H0: the disabled period is not backfilled. The reset happens under the lease, after checking that no concurrent request has enabled the account; if one has, the answer is `409 ACCOUNT_ALREADY_MONITORED` and the cursor is left alone.
 
 ## Account Disable Boundary
 

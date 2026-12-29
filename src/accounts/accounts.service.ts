@@ -67,8 +67,6 @@ export class AccountsService {
         throw error;
       }
     } else {
-      // Reactivation: monitoring restarts at H0; the disabled period is not backfilled.
-      await this.accounts.resetCursor(existing.id, h0, dto.label);
       account = existing;
     }
 
@@ -80,6 +78,20 @@ export class AccountsService {
 
     let subscribed = false;
     try {
+      // Another activation may have finished while this one waited for the
+      // lease. The cursor of an enabled account must not move.
+      const current = await this.accounts.findById(account.id);
+      if (current === undefined) {
+        throw new Error('the account was removed by another activation');
+      }
+      if (current.enabled) {
+        throw new ApiError('ACCOUNT_ALREADY_MONITORED', 'Account is already monitored.');
+      }
+      if (existing !== undefined) {
+        // Reactivation: monitoring restarts at H0; the disabled period is not backfilled.
+        await this.accounts.resetCursor(existing.id, h0, dto.label);
+      }
+
       await this.subscriptions.subscribe(account.address);
       subscribed = true;
       const h1 = await this.connection.getValidatedLedgerIndex();

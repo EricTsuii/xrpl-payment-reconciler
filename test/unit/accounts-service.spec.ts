@@ -40,6 +40,10 @@ function setup() {
   const release = jest.fn(() => Promise.resolve());
   const accounts = {
     findById: jest.fn(() => Promise.resolve<AccountWithCursor | undefined>(row(true))),
+    findByAddress: jest.fn(() => Promise.resolve<AccountWithCursor | undefined>(row(false))),
+    enabledSummary: jest.fn(() => Promise.resolve({ enabled: 0, minimumCursor: null })),
+    resetCursor: jest.fn(() => Promise.resolve()),
+    enableWithinLimit: jest.fn(() => Promise.resolve(true)),
     disable: jest.fn(() => Promise.resolve()),
   };
   const locks = {
@@ -59,6 +63,42 @@ function setup() {
   );
   return { service, network, connection, accounts, locks, reconciliation, release };
 }
+
+describe('reactivation', () => {
+  it('resets the cursor only after it holds the lease', async () => {
+    const { service, connection, accounts, locks, release } = setup();
+    accounts.findById.mockResolvedValueOnce(row(false));
+
+    try {
+      await expect(service.activate({ address: ADDRESS })).resolves.toMatchObject({
+        created: false,
+      });
+      expect(accounts.resetCursor).toHaveBeenCalledWith(row(false).id, 1000, undefined);
+      expect(locks.acquireWithin.mock.invocationCallOrder[0]).toBeLessThan(
+        accounts.resetCursor.mock.invocationCallOrder[0] ?? 0,
+      );
+      expect(release).toHaveBeenCalledTimes(1);
+    } finally {
+      await connection.stop();
+    }
+  });
+
+  it('leaves the cursor alone when another request enabled the account first', async () => {
+    const { service, connection, accounts, release } = setup();
+    // findByAddress saw a disabled account; under the lease it is enabled.
+    accounts.findById.mockResolvedValue(row(true));
+
+    try {
+      await expect(service.activate({ address: ADDRESS })).rejects.toMatchObject({
+        code: 'ACCOUNT_ALREADY_MONITORED',
+      });
+      expect(accounts.resetCursor).not.toHaveBeenCalled();
+      expect(release).toHaveBeenCalledTimes(1);
+    } finally {
+      await connection.stop();
+    }
+  });
+});
 
 describe('disable', () => {
   it('subscribes the account again once an endpoint returns', async () => {
